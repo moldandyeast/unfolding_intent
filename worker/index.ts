@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { unfoldUserMessage, generateUserMessage, generateJsonUserMessage, decomposeUserMessage } from "./prompts";
+import { unfoldUserMessage, decomposeUserMessage } from "./prompts";
 
 type Bindings = { ASSETS: Fetcher };
 
@@ -86,83 +86,6 @@ function stripToJson(text: string): string | null {
   if (s === -1 || e === -1 || e <= s) return null;
   return clean.slice(s, e + 1);
 }
-
-app.post("/api/generate", async (c) => {
-  const guard = requireKey(c);
-  if ("error" in guard) return guard.error;
-
-  const { model, prompt, intent, primState } = await c.req.json<{
-    model: string;
-    prompt: string;
-    intent: string;
-    primState: Record<string, unknown>;
-  }>();
-
-  const upstream = await fetch(`${ANTHROPIC}/v1/messages`, {
-    method: "POST",
-    headers: {
-      "x-api-key": guard.key,
-      "anthropic-version": ANTHROPIC_VERSION,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 1000,
-      messages: [{ role: "user", content: generateUserMessage({ prompt, intent, primState }) }],
-    }),
-  });
-
-  if (upstream.status === 401) return c.json({ error: "invalid_key" }, 401);
-  if (!upstream.ok) return c.json({ error: "upstream_error", status: upstream.status }, 502);
-
-  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }> };
-  const output = (data.content || []).map((b) => (b.type === "text" ? b.text || "" : "")).join("").trim();
-  return c.json({ output });
-});
-
-app.post("/api/generate-json", async (c) => {
-  const guard = requireKey(c);
-  if ("error" in guard) return guard.error;
-
-  const { model, prompt, intent, primState } = await c.req.json<{
-    model: string;
-    prompt: string;
-    intent: string;
-    primState: Record<string, unknown>;
-  }>();
-
-  const upstream = await fetch(`${ANTHROPIC}/v1/messages`, {
-    method: "POST",
-    headers: {
-      "x-api-key": guard.key,
-      "anthropic-version": ANTHROPIC_VERSION,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 1500,
-      messages: [{ role: "user", content: generateJsonUserMessage({ prompt, intent, primState }) }],
-    }),
-  });
-
-  if (upstream.status === 401) return c.json({ error: "invalid_key" }, 401);
-  if (!upstream.ok) return c.json({ error: "upstream_error", status: upstream.status }, 502);
-
-  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }> };
-  const raw = (data.content || []).map((b) => (b.type === "text" ? b.text || "" : "")).join("");
-  const cleaned = stripToJson(raw);
-
-  if (cleaned == null) return c.json({ error: "parse_failed", raw }, 422);
-
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
-    return c.json({ error: "parse_failed", raw }, 422);
-  }
-
-  return c.json({ json: parsed });
-});
 
 app.post("/api/decompose", async (c) => {
   const guard = requireKey(c);

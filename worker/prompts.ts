@@ -70,3 +70,43 @@ Now produce the same useful output, but as a structured JSON object that downstr
 
 Output ONE JSON object, no prose, no markdown fences. Do not wrap in another envelope — the top-level shape IS the result.`;
 }
+
+export function decomposeUserMessage(args: {
+  prompt: string;
+  intent: string;
+  primState: Record<string, unknown>;
+}) {
+  return `The user's original prompt was: "${args.prompt}"
+Resolved intent: ${args.intent}
+
+After the intent unfolded into a UI, they filled in these values:
+${JSON.stringify(args.primState, null, 2)}
+
+Now decompose this intent into a set of well-scoped agent briefs. Each brief is itself an intent that another agent (or another invocation of this tool) could pick up. Do not produce the answer — produce the plan to get the answer.
+
+Return ONE JSON object, no prose, no markdown fences, with this exact shape:
+
+{
+  "summary": "<1-2 sentences: what this set of agent briefs collectively does to satisfy the user's intent>",
+  "briefs": [
+    {
+      "id": "<lowercase-hyphenated-unique-within-this-list>",
+      "name": "<short human title, 3-6 words>",
+      "role": "<one sentence: what this agent is for>",
+      "goal": "<what 'done' looks like for this brief>",
+      "intent_text": "<self-contained intent string with parent context baked in — used verbatim as the prompt if the user re-unfolds this brief>",
+      "system_prompt": "<system prompt the executing agent should use>",
+      "user_message": "<user message the executing agent should receive, with all relevant context already inline>",
+      "required_inputs": ["<clear list of what this agent needs>"],
+      "expected_output_schema": { "<free-form JSON shape>": "<the agent should return>" },
+      "tools_needed": ["<hints like web-search, booking-api, calendar — free-form strings>"]
+    }
+  ]
+}
+
+Rules:
+- 2 to 6 briefs. Fewer is better when the intent is concrete; more when it spans multiple domains.
+- Brief names are lowercase-hyphenated where they appear as ids.
+- intent_text MUST be self-contained — a separate process should be able to consume it as the only input and understand what's needed.
+- Skip preamble. Output ONLY the JSON object.`;
+}

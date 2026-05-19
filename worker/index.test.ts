@@ -220,3 +220,78 @@ describe("/api/generate-json", () => {
     expect(res.status).toBe(422);
   });
 });
+
+describe("/api/decompose", () => {
+  let fetchSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    fetchSpy = vi.spyOn(globalThis, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  const body = JSON.stringify({
+    model: "claude-sonnet-4-6",
+    prompt: "plan a trip",
+    intent: "plan.trip()",
+    primState: { destination: "Lisbon", days: 3 },
+  });
+  const headers = { "x-anthropic-key": "sk-good", "content-type": "application/json" };
+
+  it("returns 401 without key", async () => {
+    const res = await app.fetch(req("/api/decompose", { method: "POST", body, headers: { "content-type": "application/json" } }), env);
+    expect(res.status).toBe(401);
+  });
+
+  it("returns summary and briefs on success", async () => {
+    const payload = {
+      summary: "Three agents to plan the trip.",
+      briefs: [
+        { id: "flights", name: "research flights", role: "find flights", goal: "shortlist", intent_text: "find flights to Lisbon", system_prompt: "sp", user_message: "um", required_inputs: ["dates"], expected_output_schema: { flights: "array" }, tools_needed: ["web-search"] },
+      ],
+    };
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(payload) }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/decompose", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(payload);
+  });
+
+  it("strips markdown fences", async () => {
+    const payload = { summary: "s", briefs: [{ id: "a", name: "n", role: "r", goal: "g", intent_text: "i", system_prompt: "sp", user_message: "um", required_inputs: [], expected_output_schema: {}, tools_needed: [] }] };
+    const text = "```json\n" + JSON.stringify(payload) + "\n```";
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/decompose", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(payload);
+  });
+
+  it("returns 422 when model returns non-JSON", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: "sorry" }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/decompose", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(422);
+  });
+
+  it("returns 422 when briefs is missing", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ summary: "only summary" }) }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/decompose", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(422);
+  });
+
+  it("returns 422 when briefs is not an array", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ summary: "s", briefs: "not-an-array" }) }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/decompose", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(422);
+  });
+});

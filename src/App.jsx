@@ -219,7 +219,7 @@ function PrimRender({ node, state, setStateVal }) {
       return (
         <button className={`p-btn${v ? " done" : ""}`}
           onClick={() => set(true)}>
-          {v ? `✓ ${c.label || node.label}` : (c.label || node.label)}
+          {c.label || node.label}
         </button>
       );
     case "display":

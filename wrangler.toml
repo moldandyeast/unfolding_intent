@@ -1,0 +1,8 @@
+name = "intent-unfold"
+main = "worker/index.ts"
+compatibility_date = "2026-05-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"

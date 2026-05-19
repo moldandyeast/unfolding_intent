@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { getModels, unfold, generate, generateJson, ApiError } from "./api.js";
+import { getModels, unfold, generate, generateJson, decompose, ApiError } from "./api.js";
 
 describe("api", () => {
   let fetchSpy;
@@ -82,6 +82,34 @@ describe("api", () => {
     it("throws ApiError on 422", async () => {
       fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ error: "parse_failed", raw: "no" }), { status: 422 }));
       await expect(generateJson({ model: "m", prompt: "p", intent: "i", primState: {} })).rejects.toMatchObject({ status: 422, code: "parse_failed" });
+    });
+  });
+
+  describe("decompose", () => {
+    it("POSTs /api/decompose and returns { summary, briefs }", async () => {
+      const payload = {
+        summary: "Two agents.",
+        briefs: [
+          { id: "flights", name: "research flights", role: "r", goal: "g", intent_text: "i", system_prompt: "sp", user_message: "um", required_inputs: [], expected_output_schema: {}, tools_needed: [] },
+        ],
+      };
+      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify(payload), { status: 200 }));
+      const result = await decompose({ model: "m", prompt: "p", intent: "i", primState: { a: 1 } });
+      expect(result).toEqual(payload);
+      const [url, init] = fetchSpy.mock.calls[0];
+      expect(url).toBe("/api/decompose");
+      expect(init.method).toBe("POST");
+      expect(JSON.parse(init.body)).toEqual({ model: "m", prompt: "p", intent: "i", primState: { a: 1 } });
+    });
+
+    it("throws ApiError on 422 with raw text", async () => {
+      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ error: "parse_failed", raw: "no" }), { status: 422 }));
+      await expect(decompose({ model: "m", prompt: "p", intent: "i", primState: {} })).rejects.toMatchObject({ status: 422, code: "parse_failed" });
+    });
+
+    it("throws ApiError on 401", async () => {
+      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ error: "invalid_key" }), { status: 401 }));
+      await expect(decompose({ model: "m", prompt: "p", intent: "i", primState: {} })).rejects.toMatchObject({ status: 401, code: "invalid_key" });
     });
   });
 });

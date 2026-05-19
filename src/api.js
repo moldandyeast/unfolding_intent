@@ -68,3 +68,14 @@ export async function generateJson({ model, prompt, intent, primState }) {
   const body = await res.json();
   return body.json;
 }
+
+export async function decompose({ model, prompt, intent, primState }) {
+  const headers = { ...authHeaders(), "content-type": "application/json" };
+  const res = await fetch("/api/decompose", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ model, prompt, intent, primState }),
+  });
+  if (!res.ok) throw await parseError(res);
+  return await res.json();
+}

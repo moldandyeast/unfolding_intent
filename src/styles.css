@@ -488,3 +488,213 @@
   border-top: 1px solid #2a2a2a;
 }
 .statusbar .left { color: #90E9A2; }
+
+/* ──────────── Intro diagram ──────────── */
+
+.intro-diagram {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 14px;
+  margin: 0 auto;
+  max-width: 720px;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .intro-diagram { flex-direction: column; align-items: center; }
+}
+
+.intro-stage {
+  position: relative;
+  width: 150px;
+  min-height: 100px;
+  padding: 10px 12px;
+  border: 1px solid #2a2a2a;
+  background: #161616;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #b0b0b0;
+  opacity: 0.35;
+  animation: stage-fade 14s infinite linear;
+}
+.stage-1 { animation-name: stage-cycle-1; }
+.stage-2 { animation-name: stage-cycle-2; }
+.stage-3 { animation-name: stage-cycle-3; }
+.stage-4 { animation-name: stage-cycle-4; }
+
+.stage-title {
+  font-size: 10px;
+  color: #5D5C5C;
+  margin-bottom: 8px;
+  letter-spacing: 0.04em;
+}
+.stage-body { min-height: 60px; }
+
+.intro-arrow {
+  align-self: center;
+  color: #82C7F5;
+  font-size: 16px;
+  font-family: 'JetBrains Mono', monospace;
+  opacity: 0;
+  animation: arrow-fade 14s infinite linear;
+}
+.arrow-1 { animation-name: arrow-cycle-1; }
+.arrow-2 { animation-name: arrow-cycle-2; }
+.arrow-3 { animation-name: arrow-cycle-3; }
+@media (max-width: 640px) {
+  .intro-arrow { transform: rotate(90deg); }
+}
+
+/* Stage-1: prompt typing */
+.stage-body-prompt { color: #F3F3F3; }
+.prompt-line { display: flex; align-items: baseline; }
+.prompt-text {
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0;
+  animation: prompt-type 14s infinite linear;
+}
+.prompt-cursor {
+  color: #90E9A2;
+  margin-left: 2px;
+  animation: cursor-blink 1s steps(2) infinite;
+}
+
+/* Stage-2: intent */
+.stage-body-intent { display: flex; align-items: center; justify-content: center; min-height: 60px; }
+.intent-text {
+  color: #82C7F5;
+  font-weight: 700;
+  opacity: 0;
+  animation: intent-fade 14s infinite linear;
+}
+
+/* Stage-3: ui */
+.stage-body-ui {
+  color: #b0b0b0;
+  white-space: pre;
+  line-height: 1.55;
+}
+.ui-line { opacity: 0; animation: ui-line-fade 14s infinite linear; }
+.ui-line-1 { animation-delay: 0s; }
+.ui-line-2 { animation-delay: 0.15s; }
+.ui-line-3 { animation-delay: 0.30s; }
+.ui-line-4 { animation-delay: 0.45s; }
+.ui-chip {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid #90E9A2;
+  color: #90E9A2;
+  background: rgba(144,233,162,0.08);
+}
+.ui-radio { color: #90E9A2; }
+
+/* Stage-4: brief cards */
+.stage-body-briefs { display: flex; flex-direction: column; gap: 4px; }
+.brief-mock {
+  padding: 4px 8px;
+  background: #161616;
+  border-left: 2px solid #D175AC;
+  color: #F3F3F3;
+  font-size: 10.5px;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: brief-slide 14s infinite linear;
+}
+.brief-1 { animation-delay: 0s; }
+.brief-2 { animation-delay: 0.18s; }
+.brief-3 { animation-delay: 0.36s; }
+
+/* ──────────── keyframes ──────────── */
+
+@keyframes stage-cycle-1 {
+  0%   { opacity: 0.35; }
+  3%   { opacity: 1; }
+  22%  { opacity: 1; }
+  27%  { opacity: 0.35; }
+  100% { opacity: 0.35; }
+}
+@keyframes stage-cycle-2 {
+  0%, 22% { opacity: 0.35; }
+  28%     { opacity: 1; }
+  47%     { opacity: 1; }
+  52%     { opacity: 0.35; }
+  100%    { opacity: 0.35; }
+}
+@keyframes stage-cycle-3 {
+  0%, 47% { opacity: 0.35; }
+  53%     { opacity: 1; }
+  72%     { opacity: 1; }
+  77%     { opacity: 0.35; }
+  100%    { opacity: 0.35; }
+}
+@keyframes stage-cycle-4 {
+  0%, 72% { opacity: 0.35; }
+  78%     { opacity: 1; }
+  97%     { opacity: 1; }
+  100%    { opacity: 0.35; }
+}
+
+@keyframes arrow-cycle-1 {
+  0%, 22% { opacity: 0; }
+  26%     { opacity: 1; }
+  100%    { opacity: 1; }
+}
+@keyframes arrow-cycle-2 {
+  0%, 47% { opacity: 0; }
+  51%     { opacity: 1; }
+  100%    { opacity: 1; }
+}
+@keyframes arrow-cycle-3 {
+  0%, 72% { opacity: 0; }
+  76%     { opacity: 1; }
+  100%    { opacity: 1; }
+}
+
+@keyframes prompt-type {
+  0%   { width: 0; }
+  4%   { width: 0; }
+  18%  { width: 100%; }
+  25%  { width: 100%; }
+  100% { width: 100%; }
+}
+@keyframes cursor-blink { 50% { opacity: 0; } }
+
+@keyframes intent-fade {
+  0%, 28% { opacity: 0; transform: scale(0.95); }
+  34%     { opacity: 1; transform: scale(1); }
+  50%     { opacity: 1; transform: scale(1); }
+  100%    { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ui-line-fade {
+  0%, 53% { opacity: 0; }
+  57%     { opacity: 1; }
+  75%     { opacity: 1; }
+  100%    { opacity: 1; }
+}
+
+@keyframes brief-slide {
+  0%, 78% { opacity: 0; transform: translateY(8px); }
+  82%     { opacity: 1; transform: translateY(0); }
+  100%    { opacity: 1; transform: translateY(0); }
+}
+
+/* ──────────── Reduced motion ──────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-stage,
+  .intro-arrow,
+  .prompt-text,
+  .intent-text,
+  .ui-line,
+  .brief-mock,
+  .prompt-cursor {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    width: auto !important;
+  }
+  .intro-stage { opacity: 1 !important; }
+}

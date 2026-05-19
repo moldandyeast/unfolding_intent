@@ -698,3 +698,98 @@
   }
   .intro-stage { opacity: 1 !important; }
 }
+
+/* ──────────── Intro overlay ──────────── */
+
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: #1B1B1B;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  font-family: 'JetBrains Mono', 'Courier New', monospace;
+  color: #F3F3F3;
+}
+.intro-mast {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px;
+  background: #161616;
+  border-bottom: 1px solid #2a2a2a;
+}
+.intro-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  gap: 24px;
+}
+.intro-step-labels {
+  display: flex; align-items: baseline; gap: 0;
+  font-size: 11px; color: #5D5C5C;
+  letter-spacing: 0.04em;
+}
+.step-label {
+  padding: 0 8px;
+  opacity: 0.5;
+  animation: step-label-fade 14s infinite linear;
+}
+.sl-1 { animation-name: step-label-cycle-1; }
+.sl-2 { animation-name: step-label-cycle-2; }
+.sl-3 { animation-name: step-label-cycle-3; }
+.sl-4 { animation-name: step-label-cycle-4; }
+.step-label-sep { color: #2a2a2a; }
+
+.intro-tagline {
+  margin: 0;
+  font-size: 12.5px;
+  color: #b0b0b0;
+  text-align: center;
+  max-width: 520px;
+  line-height: 1.6;
+}
+.intro-actions {
+  display: flex; gap: 10px; align-items: center;
+  margin-top: 6px;
+}
+.intro-actions .unfold-btn { padding: 8px 18px; font-size: 12px; }
+
+@keyframes step-label-cycle-1 {
+  0%   { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+  3%   { opacity: 1; color: #90E9A2; font-weight: 700; }
+  22%  { opacity: 1; color: #90E9A2; font-weight: 700; }
+  27%  { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+  100% { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+}
+@keyframes step-label-cycle-2 {
+  0%, 22% { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+  28%     { opacity: 1; color: #90E9A2; font-weight: 700; }
+  47%     { opacity: 1; color: #90E9A2; font-weight: 700; }
+  52%     { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+  100%    { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+}
+@keyframes step-label-cycle-3 {
+  0%, 47% { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+  53%     { opacity: 1; color: #90E9A2; font-weight: 700; }
+  72%     { opacity: 1; color: #90E9A2; font-weight: 700; }
+  77%     { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+  100%    { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+}
+@keyframes step-label-cycle-4 {
+  0%, 72% { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+  78%     { opacity: 1; color: #90E9A2; font-weight: 700; }
+  97%     { opacity: 1; color: #90E9A2; font-weight: 700; }
+  100%    { opacity: 0.5; color: #5D5C5C; font-weight: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-label {
+    animation: none !important;
+    opacity: 0.7 !important;
+    color: #b0b0b0 !important;
+    font-weight: normal !important;
+  }
+}

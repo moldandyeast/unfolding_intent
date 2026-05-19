@@ -45,30 +45,6 @@ export async function unfold({ model, prompt }) {
   return await res.json();
 }
 
-export async function generate({ model, prompt, intent, primState }) {
-  const headers = { ...authHeaders(), "content-type": "application/json" };
-  const res = await fetch("/api/generate", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ model, prompt, intent, primState }),
-  });
-  if (!res.ok) throw await parseError(res);
-  const body = await res.json();
-  return body.output;
-}
-
-export async function generateJson({ model, prompt, intent, primState }) {
-  const headers = { ...authHeaders(), "content-type": "application/json" };
-  const res = await fetch("/api/generate-json", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ model, prompt, intent, primState }),
-  });
-  if (!res.ok) throw await parseError(res);
-  const body = await res.json();
-  return body.json;
-}
-
 export async function decompose({ model, prompt, intent, primState }) {
   const headers = { ...authHeaders(), "content-type": "application/json" };
   const res = await fetch("/api/decompose", {

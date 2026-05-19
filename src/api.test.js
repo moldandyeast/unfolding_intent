@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { getModels, unfold, generate, generateJson, decompose, ApiError } from "./api.js";
+import { getModels, unfold, decompose, ApiError } from "./api.js";
 
 describe("api", () => {
   let fetchSpy;
@@ -52,36 +52,6 @@ describe("api", () => {
     it("throws ApiError on 422 with raw text", async () => {
       fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ error: "parse_failed", raw: "no" }), { status: 422 }));
       await expect(unfold({ model: "m", prompt: "p" })).rejects.toMatchObject({ status: 422, code: "parse_failed" });
-    });
-  });
-
-  describe("generate", () => {
-    it("POSTs /api/generate and returns output string", async () => {
-      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ output: "result text" }), { status: 200 }));
-      const result = await generate({ model: "m", prompt: "p", intent: "i", primState: { a: 1 } });
-      expect(result).toBe("result text");
-      const [url, init] = fetchSpy.mock.calls[0];
-      expect(url).toBe("/api/generate");
-      expect(init.method).toBe("POST");
-      expect(JSON.parse(init.body)).toEqual({ model: "m", prompt: "p", intent: "i", primState: { a: 1 } });
-    });
-  });
-
-  describe("generateJson", () => {
-    it("POSTs /api/generate-json and returns the json field", async () => {
-      const obj = { destination: "Lisbon", days: 3 };
-      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ json: obj }), { status: 200 }));
-      const result = await generateJson({ model: "m", prompt: "p", intent: "i", primState: { a: 1 } });
-      expect(result).toEqual(obj);
-      const [url, init] = fetchSpy.mock.calls[0];
-      expect(url).toBe("/api/generate-json");
-      expect(init.method).toBe("POST");
-      expect(JSON.parse(init.body)).toEqual({ model: "m", prompt: "p", intent: "i", primState: { a: 1 } });
-    });
-
-    it("throws ApiError on 422", async () => {
-      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ error: "parse_failed", raw: "no" }), { status: 422 }));
-      await expect(generateJson({ model: "m", prompt: "p", intent: "i", primState: {} })).rejects.toMatchObject({ status: 422, code: "parse_failed" });
     });
   });
 

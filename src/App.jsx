@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { unfold as apiUnfold, generate as apiGenerate, ApiError } from "./api.js";
+import { unfold as apiUnfold, generate as apiGenerate, generateJson as apiGenerateJson, ApiError } from "./api.js";
 import Settings from "./Settings.jsx";
 import { getKey } from "./storage.js";
 
@@ -271,8 +271,11 @@ export default function App() {
   const [primState, setPrimState] = useState({});
   const [hoveredId, setHoveredId] = useState(null);
   const [output, setOutput] = useState("");
+  const [outputJson, setOutputJson] = useState(null);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState(null);
+  const [genJsonError, setGenJsonError] = useState(null);
+  const [copied, setCopied] = useState(null);
   const [model, setModel] = useState("");
   const [hasKey, setHasKey] = useState(() => !!getKey());
   const [settingsOpen, setSettingsOpen] = useState(() => !getKey());
@@ -331,25 +334,58 @@ export default function App() {
     if (generating || !tree) return;
     setGenerating(true);
     setGenError(null);
-    try {
-      const filtered = {};
-      for (const [k, v] of Object.entries(primState)) {
-        if (v === null || v === false) continue;
-        filtered[k] = v;
-      }
-      const text = await apiGenerate({ model, prompt: prompt.trim(), intent, primState: filtered });
-      setOutput(text);
-    } catch (err) {
-      console.error("generate error:", err);
+    setGenJsonError(null);
+    const filtered = {};
+    for (const [k, v] of Object.entries(primState)) {
+      if (v === null || v === false) continue;
+      filtered[k] = v;
+    }
+    const args = { model, prompt: prompt.trim(), intent, primState: filtered };
+    const [textResult, jsonResult] = await Promise.allSettled([
+      apiGenerate(args),
+      apiGenerateJson(args),
+    ]);
+
+    if (textResult.status === "fulfilled") {
+      setOutput(textResult.value);
+    } else {
+      const err = textResult.reason;
+      console.error("generate (text) error:", err);
       if (err instanceof ApiError && err.status === 401) {
         setHasKey(false);
         setSettingsOpen(true);
         setGenError("invalid api key — re-enter in settings");
       } else {
-        setGenError(err.message || "failed to generate");
+        setGenError(err.message || "failed to generate text");
       }
-    } finally {
-      setGenerating(false);
+    }
+
+    if (jsonResult.status === "fulfilled") {
+      setOutputJson(jsonResult.value);
+    } else {
+      const err = jsonResult.reason;
+      console.error("generate (json) error:", err);
+      if (err instanceof ApiError && err.code === "parse_failed") {
+        setGenJsonError(`model did not return JSON: ${(err.raw || "").slice(0, 120)}`);
+      } else if (err instanceof ApiError && err.status === 401) {
+        setHasKey(false);
+        setSettingsOpen(true);
+        setGenJsonError("invalid api key — re-enter in settings");
+      } else {
+        setGenJsonError(err.message || "failed to generate json");
+      }
+    }
+
+    setGenerating(false);
+  };
+
+  const copyToClipboard = async (text, label) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+      setTimeout(() => setCopied(c => (c === label ? null : c)), 1200);
+    } catch (err) {
+      console.error("clipboard error:", err);
     }
   };
 
@@ -363,7 +399,9 @@ export default function App() {
 
   useEffect(() => {
     setOutput("");
+    setOutputJson(null);
     setGenError(null);
+    setGenJsonError(null);
   }, [tree]);
 
   const promptDisabled = !hasKey || loading;
@@ -507,14 +545,45 @@ export default function App() {
                   disabled={generating}>
                   {generating ? <span className="loader">generating</span> : "generate output  →"}
                 </button>
-                {genError && <div className="err">{genError}</div>}
-                {output && (
-                  <div className="output-block">
-                    <div className="output-content">{output}</div>
-                    <div className="output-actions">
-                      <button className="tool-btn" onClick={generate} disabled={generating}>regenerate</button>
-                      <button className="tool-btn" onClick={() => setOutput("")}>clear output</button>
+                {(output || outputJson || genError || genJsonError) && (
+                  <div className="output-split">
+                    <div className="output-block">
+                      <div className="output-head">
+                        <span className="output-title">human</span>
+                        <button
+                          className="tool-btn output-copy"
+                          disabled={!output}
+                          onClick={() => copyToClipboard(output, "human")}>
+                          {copied === "human" ? "copied" : "copy"}
+                        </button>
+                      </div>
+                      {genError && <div className="err">{genError}</div>}
+                      {output && <div className="output-content">{output}</div>}
                     </div>
+
+                    <div className="split-rule"></div>
+
+                    <div className="output-block output-block-json">
+                      <div className="output-head">
+                        <span className="output-title">json</span>
+                        <button
+                          className="tool-btn output-copy"
+                          disabled={!outputJson}
+                          onClick={() => copyToClipboard(JSON.stringify(outputJson, null, 2), "json")}>
+                          {copied === "json" ? "copied" : "copy"}
+                        </button>
+                      </div>
+                      {genJsonError && <div className="err">{genJsonError}</div>}
+                      {outputJson && (
+                        <pre className="output-content output-json">{JSON.stringify(outputJson, null, 2)}</pre>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {(output || outputJson) && (
+                  <div className="output-actions">
+                    <button className="tool-btn" onClick={generate} disabled={generating}>regenerate</button>
+                    <button className="tool-btn" onClick={() => { setOutput(""); setOutputJson(null); }}>clear output</button>
                   </div>
                 )}
               </div>

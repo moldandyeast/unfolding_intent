@@ -166,3 +166,57 @@ describe("/api/generate", () => {
     expect(res.status).toBe(502);
   });
 });
+
+describe("/api/generate-json", () => {
+  let fetchSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    fetchSpy = vi.spyOn(globalThis, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  const body = JSON.stringify({
+    model: "claude-sonnet-4-6",
+    prompt: "plan a trip",
+    intent: "plan.trip()",
+    primState: { destination: "Lisbon", days: 3 },
+  });
+  const headers = { "x-anthropic-key": "sk-good", "content-type": "application/json" };
+
+  it("returns 401 without key", async () => {
+    const res = await app.fetch(req("/api/generate-json", { method: "POST", body, headers: { "content-type": "application/json" } }), env);
+    expect(res.status).toBe(401);
+  });
+
+  it("returns parsed object on success", async () => {
+    const obj = { destination: "Lisbon", days: [{ date: "2026-05-22", activities: ["walk Alfama"] }] };
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(obj) }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/generate-json", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ json: obj });
+  });
+
+  it("strips markdown fences", async () => {
+    const obj = { a: 1 };
+    const text = "```json\n" + JSON.stringify(obj) + "\n```";
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/generate-json", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ json: obj });
+  });
+
+  it("returns 422 on non-JSON response", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: "sorry" }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/generate-json", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(422);
+  });
+});

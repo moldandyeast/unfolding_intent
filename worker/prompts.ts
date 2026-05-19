@@ -54,3 +54,19 @@ Now produce what they actually want — the trip itinerary, the draft email, the
 
 Format: plain text. Paragraph breaks for structure. Hyphen-prefixed lines for lists. No markdown headings, no bold, no italics. Keep under 250 words.`;
 }
+
+export function generateJsonUserMessage(args: {
+  prompt: string;
+  intent: string;
+  primState: Record<string, unknown>;
+}) {
+  return `The user's original prompt was: "${args.prompt}"
+Resolved intent: ${args.intent}
+
+After the intent unfolded into a UI, they filled in these values:
+${JSON.stringify(args.primState, null, 2)}
+
+Now produce the same useful output, but as a structured JSON object that downstream agents can consume programmatically. Choose whatever shape best fits this intent — there is no required schema, but field names should be clear and the structure should faithfully represent the output (an itinerary as days with activities, an email as subject/body/recipients, a schedule as time-slots, etc.).
+
+Output ONE JSON object, no prose, no markdown fences. Do not wrap in another envelope — the top-level shape IS the result.`;
+}

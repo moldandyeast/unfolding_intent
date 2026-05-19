@@ -66,3 +66,63 @@ describe("/api/models", () => {
     expect(headers.get("anthropic-version")).toBe("2023-06-01");
   });
 });
+
+describe("/api/unfold", () => {
+  let fetchSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    fetchSpy = vi.spyOn(globalThis, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  const validBody = JSON.stringify({ model: "claude-sonnet-4-6", prompt: "plan a trip" });
+  const headers = { "x-anthropic-key": "sk-good", "content-type": "application/json" };
+
+  it("returns 401 without key", async () => {
+    const res = await app.fetch(req("/api/unfold", { method: "POST", body: validBody, headers: { "content-type": "application/json" } }), env);
+    expect(res.status).toBe(401);
+  });
+
+  it("parses a clean JSON response from the model", async () => {
+    const tree = { intent: "plan.trip()", summary: "a trip", root: { label: "plan.trip()", children: [] } };
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify(tree) }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/unfold", { method: "POST", body: validBody, headers }), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(tree);
+  });
+
+  it("strips markdown fences from the model response", async () => {
+    const tree = { intent: "x.y()", summary: "s", root: { label: "x.y()", children: [] } };
+    const text = "```json\n" + JSON.stringify(tree) + "\n```";
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/unfold", { method: "POST", body: validBody, headers }), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(tree);
+  });
+
+  it("returns 422 when the model returns non-JSON", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: "sorry I cannot" }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/unfold", { method: "POST", body: validBody, headers }), env);
+    expect(res.status).toBe(422);
+    const body = await res.json();
+    expect(body.error).toBe("parse_failed");
+    expect(body.raw).toBe("sorry I cannot");
+  });
+
+  it("returns 422 when parsed JSON has no root field", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: JSON.stringify({ intent: "x", summary: "y" }) }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/unfold", { method: "POST", body: validBody, headers }), env);
+    expect(res.status).toBe(422);
+  });
+});

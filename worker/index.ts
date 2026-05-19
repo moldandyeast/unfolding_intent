@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { unfoldUserMessage } from "./prompts";
 
 type Bindings = { ASSETS: Fetcher };
 
@@ -37,6 +38,54 @@ app.get("/api/models", async (c) => {
 
   return c.json({ models });
 });
+
+app.post("/api/unfold", async (c) => {
+  const guard = requireKey(c);
+  if ("error" in guard) return guard.error;
+
+  const { model, prompt } = await c.req.json<{ model: string; prompt: string }>();
+
+  const upstream = await fetch(`${ANTHROPIC}/v1/messages`, {
+    method: "POST",
+    headers: {
+      "x-api-key": guard.key,
+      "anthropic-version": ANTHROPIC_VERSION,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 1000,
+      messages: [{ role: "user", content: unfoldUserMessage(prompt) }],
+    }),
+  });
+
+  if (upstream.status === 401) return c.json({ error: "invalid_key" }, 401);
+  if (!upstream.ok) return c.json({ error: "upstream_error", status: upstream.status }, 502);
+
+  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }> };
+  const raw = (data.content || []).map((b) => (b.type === "text" ? b.text || "" : "")).join("");
+  const cleaned = stripToJson(raw);
+
+  if (cleaned == null) return c.json({ error: "parse_failed", raw }, 422);
+
+  let parsed: { intent?: string; summary?: string; root?: unknown };
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return c.json({ error: "parse_failed", raw }, 422);
+  }
+  if (!parsed.root) return c.json({ error: "parse_failed", raw }, 422);
+
+  return c.json({ intent: parsed.intent || "", summary: parsed.summary || "", root: parsed.root });
+});
+
+function stripToJson(text: string): string | null {
+  const clean = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
+  const s = clean.indexOf("{");
+  const e = clean.lastIndexOf("}");
+  if (s === -1 || e === -1 || e <= s) return null;
+  return clean.slice(s, e + 1);
+}
 
 app.all("*", async (c) => c.env.ASSETS.fetch(c.req.raw));
 

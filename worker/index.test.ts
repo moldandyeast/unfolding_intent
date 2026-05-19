@@ -126,3 +126,43 @@ describe("/api/unfold", () => {
     expect(res.status).toBe(422);
   });
 });
+
+describe("/api/generate", () => {
+  let fetchSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    fetchSpy = vi.spyOn(globalThis, "fetch");
+  });
+
+  afterEach(() => {
+    fetchSpy.mockRestore();
+  });
+
+  const body = JSON.stringify({
+    model: "claude-sonnet-4-6",
+    prompt: "plan a trip",
+    intent: "plan.trip()",
+    primState: { destination: "Lisbon", days: 3 },
+  });
+  const headers = { "x-anthropic-key": "sk-good", "content-type": "application/json" };
+
+  it("returns 401 without key", async () => {
+    const res = await app.fetch(req("/api/generate", { method: "POST", body, headers: { "content-type": "application/json" } }), env);
+    expect(res.status).toBe(401);
+  });
+
+  it("returns text output on success", async () => {
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ content: [{ type: "text", text: "Three-day itinerary..." }] }), { status: 200 })
+    );
+    const res = await app.fetch(req("/api/generate", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ output: "Three-day itinerary..." });
+  });
+
+  it("returns 502 when upstream fails", async () => {
+    fetchSpy.mockResolvedValueOnce(new Response("boom", { status: 500 }));
+    const res = await app.fetch(req("/api/generate", { method: "POST", body, headers }), env);
+    expect(res.status).toBe(502);
+  });
+});

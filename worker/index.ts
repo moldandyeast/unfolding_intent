@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { unfoldUserMessage } from "./prompts";
+import { unfoldUserMessage, generateUserMessage } from "./prompts";
 
 type Bindings = { ASSETS: Fetcher };
 
@@ -86,6 +86,39 @@ function stripToJson(text: string): string | null {
   if (s === -1 || e === -1 || e <= s) return null;
   return clean.slice(s, e + 1);
 }
+
+app.post("/api/generate", async (c) => {
+  const guard = requireKey(c);
+  if ("error" in guard) return guard.error;
+
+  const { model, prompt, intent, primState } = await c.req.json<{
+    model: string;
+    prompt: string;
+    intent: string;
+    primState: Record<string, unknown>;
+  }>();
+
+  const upstream = await fetch(`${ANTHROPIC}/v1/messages`, {
+    method: "POST",
+    headers: {
+      "x-api-key": guard.key,
+      "anthropic-version": ANTHROPIC_VERSION,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 1000,
+      messages: [{ role: "user", content: generateUserMessage({ prompt, intent, primState }) }],
+    }),
+  });
+
+  if (upstream.status === 401) return c.json({ error: "invalid_key" }, 401);
+  if (!upstream.ok) return c.json({ error: "upstream_error", status: upstream.status }, 502);
+
+  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }> };
+  const output = (data.content || []).map((b) => (b.type === "text" ? b.text || "" : "")).join("").trim();
+  return c.json({ output });
+});
 
 app.all("*", async (c) => c.env.ASSETS.fetch(c.req.raw));
 

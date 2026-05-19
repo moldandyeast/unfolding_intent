@@ -54,27 +54,30 @@ app.post("/api/unfold", async (c) => {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 1000,
+      max_tokens: 4000,
       messages: [{ role: "user", content: unfoldUserMessage(prompt) }],
     }),
   });
 
   if (upstream.status === 401) return c.json({ error: "invalid_key" }, 401);
-  if (!upstream.ok) return c.json({ error: "upstream_error", status: upstream.status }, 502);
+  if (!upstream.ok) {
+    const detail = await upstream.text().catch(() => "");
+    return c.json({ error: "upstream_error", status: upstream.status, detail: detail.slice(0, 400) }, 502);
+  }
 
-  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }> };
+  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }>; stop_reason?: string };
   const raw = (data.content || []).map((b) => (b.type === "text" ? b.text || "" : "")).join("");
   const cleaned = stripToJson(raw);
 
-  if (cleaned == null) return c.json({ error: "parse_failed", raw }, 422);
+  if (cleaned == null) return c.json({ error: "parse_failed", raw, stop_reason: data.stop_reason }, 422);
 
   let parsed: { intent?: string; summary?: string; root?: unknown };
   try {
     parsed = JSON.parse(cleaned);
   } catch {
-    return c.json({ error: "parse_failed", raw }, 422);
+    return c.json({ error: "parse_failed", raw, stop_reason: data.stop_reason }, 422);
   }
-  if (!parsed.root) return c.json({ error: "parse_failed", raw }, 422);
+  if (!parsed.root) return c.json({ error: "parse_failed", raw, stop_reason: data.stop_reason }, 422);
 
   return c.json({ intent: parsed.intent || "", summary: parsed.summary || "", root: parsed.root });
 });
@@ -107,28 +110,31 @@ app.post("/api/decompose", async (c) => {
     },
     body: JSON.stringify({
       model,
-      max_tokens: 2500,
+      max_tokens: 8000,
       messages: [{ role: "user", content: decomposeUserMessage({ prompt, intent, primState }) }],
     }),
   });
 
   if (upstream.status === 401) return c.json({ error: "invalid_key" }, 401);
-  if (!upstream.ok) return c.json({ error: "upstream_error", status: upstream.status }, 502);
+  if (!upstream.ok) {
+    const detail = await upstream.text().catch(() => "");
+    return c.json({ error: "upstream_error", status: upstream.status, detail: detail.slice(0, 400) }, 502);
+  }
 
-  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }> };
+  const data = (await upstream.json()) as { content: Array<{ type: string; text?: string }>; stop_reason?: string };
   const raw = (data.content || []).map((b) => (b.type === "text" ? b.text || "" : "")).join("");
   const cleaned = stripToJson(raw);
 
-  if (cleaned == null) return c.json({ error: "parse_failed", raw }, 422);
+  if (cleaned == null) return c.json({ error: "parse_failed", raw, stop_reason: data.stop_reason }, 422);
 
   let parsed: { summary?: string; briefs?: unknown };
   try {
     parsed = JSON.parse(cleaned);
   } catch {
-    return c.json({ error: "parse_failed", raw }, 422);
+    return c.json({ error: "parse_failed", raw, stop_reason: data.stop_reason }, 422);
   }
   if (!Array.isArray(parsed.briefs) || parsed.briefs.length === 0) {
-    return c.json({ error: "parse_failed", raw }, 422);
+    return c.json({ error: "parse_failed", raw, stop_reason: data.stop_reason }, 422);
   }
 
   return c.json({ summary: parsed.summary || "", briefs: parsed.briefs });

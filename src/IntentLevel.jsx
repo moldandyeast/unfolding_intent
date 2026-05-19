@@ -309,7 +309,13 @@ export default function IntentLevel({
         onKeyInvalid && onKeyInvalid();
         setError("invalid api key — re-enter in settings");
       } else if (err instanceof ApiError && err.code === "parse_failed") {
-        setError(`model did not return JSON: ${(err.raw || "").slice(0, 120)}`);
+        if (err.stopReason === "max_tokens") {
+          setError("model response was truncated (hit max_tokens). try a shorter or more focused prompt.");
+        } else {
+          setError(`model did not return parseable JSON. raw: ${(err.raw || "").slice(0, 160)}`);
+        }
+      } else if (err instanceof ApiError && err.code === "upstream_error") {
+        setError(`upstream ${err.status} — ${(err.detail || "").slice(0, 200) || "anthropic returned an error"}`);
       } else {
         setError(err.message || "failed to unfold");
       }
@@ -347,7 +353,13 @@ export default function IntentLevel({
         onKeyInvalid && onKeyInvalid();
         setDecomposeError("invalid api key — re-enter in settings");
       } else if (err instanceof ApiError && err.code === "parse_failed") {
-        setDecomposeError(`model did not return JSON: ${(err.raw || "").slice(0, 120)}`);
+        if (err.stopReason === "max_tokens") {
+          setDecomposeError("model response was truncated (hit max_tokens). try a smaller/more focused intent or a model with higher output limits.");
+        } else {
+          setDecomposeError(`model did not return parseable JSON. raw: ${(err.raw || "").slice(0, 160)}`);
+        }
+      } else if (err instanceof ApiError && err.code === "upstream_error") {
+        setDecomposeError(`upstream ${err.status} — ${(err.detail || "").slice(0, 200) || "anthropic returned an error"}`);
       } else {
         setDecomposeError(err.message || "failed to decompose");
       }

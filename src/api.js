@@ -1,12 +1,14 @@
 import { getKey } from "./storage.js";
 
 export class ApiError extends Error {
-  constructor(message, { status, code, raw } = {}) {
+  constructor(message, { status, code, raw, detail, stopReason } = {}) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.raw = raw;
+    this.detail = detail;
+    this.stopReason = stopReason;
   }
 }
 
@@ -27,6 +29,8 @@ async function parseError(res) {
     status: res.status,
     code: body.error,
     raw: body.raw,
+    detail: body.detail,
+    stopReason: body.stop_reason,
   });
 }
 

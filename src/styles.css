@@ -497,17 +497,17 @@
   justify-content: center;
   gap: 14px;
   margin: 0 auto;
-  max-width: 720px;
+  max-width: 1040px;
   flex-wrap: wrap;
 }
-@media (max-width: 640px) {
+@media (max-width: 960px) {
   .intro-diagram { flex-direction: column; align-items: center; }
 }
 
 .intro-stage {
   position: relative;
-  width: 150px;
-  min-height: 100px;
+  width: 210px;
+  min-height: 110px;
   padding: 10px 12px;
   border: 1px solid #2a2a2a;
   background: #161616;
@@ -541,7 +541,7 @@
 .arrow-1 { animation-name: arrow-cycle-1; }
 .arrow-2 { animation-name: arrow-cycle-2; }
 .arrow-3 { animation-name: arrow-cycle-3; }
-@media (max-width: 640px) {
+@media (max-width: 960px) {
   .intro-arrow { transform: rotate(90deg); }
 }
 

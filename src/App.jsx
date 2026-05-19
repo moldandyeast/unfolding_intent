@@ -3,14 +3,54 @@ import IntentLevel from "./IntentLevel.jsx";
 import Settings from "./Settings.jsx";
 import { getKey } from "./storage.js";
 
+let nextLevelId = 1;
+
 export default function App() {
   const [model, setModel] = useState("");
   const [hasKey, setHasKey] = useState(() => !!getKey());
   const [settingsOpen, setSettingsOpen] = useState(() => !getKey());
+  const [levels, setLevels] = useState([
+    { id: 0, initialIntent: "", breadcrumb: [], fromBriefKey: null },
+  ]);
 
   const handleKeyInvalid = () => {
     setHasKey(false);
     setSettingsOpen(true);
+  };
+
+  const handleUnfoldBrief = (parentLevelIndex, brief) => {
+    const parent = levels[parentLevelIndex];
+    if (!parent) return;
+    const briefKey = `${parentLevelIndex}:${brief.id}`;
+    const alreadyExists = levels.some((l) => l.fromBriefKey === briefKey);
+    if (alreadyExists) {
+      document.getElementById(`level-${briefKey}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    const parentChain = parentLevelIndex === 0
+      ? [{ label: "top", scrollTo: "level-root" }]
+      : parent.breadcrumb;
+    const newBreadcrumb = [
+      ...parentChain,
+      { label: brief.name, scrollTo: `level-${briefKey}` },
+    ];
+    setLevels((prev) => [
+      ...prev,
+      {
+        id: nextLevelId++,
+        initialIntent: brief.intent_text || "",
+        breadcrumb: newBreadcrumb,
+        fromBriefKey: briefKey,
+      },
+    ]);
+  };
+
+  const unfoldedBriefIds = new Set(
+    levels.filter((l) => l.fromBriefKey).map((l) => l.fromBriefKey)
+  );
+
+  const handleBreadcrumbClick = (scrollTo) => {
+    document.getElementById(scrollTo)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   return (
@@ -48,20 +88,25 @@ export default function App() {
           </div>
         </div>
 
-        <IntentLevel
-          levelIndex={0}
-          initialIntent=""
-          model={model}
-          hasKey={hasKey}
-          breadcrumb={[]}
-          onUnfoldBrief={() => { /* wired in next task */ }}
-          unfoldedBriefIds={new Set()}
-          onKeyInvalid={handleKeyInvalid}
-        />
+        {levels.map((level, idx) => (
+          <div key={level.id} id={`level-${level.fromBriefKey || "root"}`}>
+            <IntentLevel
+              levelIndex={idx}
+              initialIntent={level.initialIntent}
+              model={model}
+              hasKey={hasKey}
+              breadcrumb={level.breadcrumb}
+              onBreadcrumbClick={handleBreadcrumbClick}
+              onUnfoldBrief={handleUnfoldBrief}
+              unfoldedBriefIds={unfoldedBriefIds}
+              onKeyInvalid={handleKeyInvalid}
+            />
+          </div>
+        ))}
 
         <div className="statusbar">
           <span className="left">{hasKey ? "● connected" : "○ no key"}</span>
-          <span>{model ? model : "no model"}</span>
+          <span>{levels.length} {levels.length === 1 ? "level" : "levels"} · {model || "no model"}</span>
         </div>
       </div>
     </div>

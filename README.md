@@ -1,30 +1,34 @@
 # intent-unfold
 
-> prompt → tree → ui → output
+> prompt → tree → ui → briefs → ... (all the way down)
 
-A small experiment in interfaces that grow themselves.
+A small experiment in fractal context-gathering for agent orchestration.
 
-You type what you want to do. A language model decomposes your intent into a tree of concrete UI primitives — tags, sliders, lists, dates, pickers. The renderer walks the tree and the interface appears, already populated with sensible defaults. You adjust the bits that matter. Then it gives you back what you actually wanted: a paragraph of prose for you, and a structured JSON payload for whatever agent comes next.
+You state an intent. A language model decomposes it into a tree of concrete UI primitives — tags, sliders, lists, dates, pickers. You fill them in. The filled context decomposes into a set of agent briefs — each one a self-contained intent that some downstream agent can pick up. And each brief is itself an intent: click "unfold this" and you get a new UI, a new context, a new set of sub-briefs. Recurse until the leaves are concrete enough for an agent to execute.
 
-Most software asks you to learn its shape. This one tries the opposite — it learns yours, then folds itself around it.
+Today this stops at the briefs. The agents themselves aren't dispatched yet — they need web access we don't have. But the structure is there: a tree of intents that bottoms out at things-an-agent-can-do. When the runtime exists, the leaves activate and the results fold back up the tree.
 
 ## How it works
 
 ```
-your prompt
+your intent
     │
     ▼
-[ unfold ]  ← claude returns a JSON tree of primitives
+[ unfold ]  ← claude returns a JSON tree of UI primitives
     │
     ▼
-a live interface
+fill in the UI
     │
     ▼
-[ generate ] ── prose (human-readable)
-            ╰── json   (agent-readable)
+[ decompose ] ← claude returns { summary, briefs[] }
+    │
+    ▼
+for each brief:
+  - copy its json (hand to your own agent runtime)
+  - or [ unfold this ] → repeat from the top with the brief as new intent
 ```
 
-Three Claude calls. The first builds the UI from your intent. The other two — running in parallel — turn your filled-in interface into two parallel renderings of the same result: one for a reader, one for a machine. Copy either.
+Each brief carries enough to be executed independently: a role, a goal, a system prompt, a user message with context baked in, required inputs, an expected output schema, and a `tools_needed` hint.
 
 ## Run it
 
@@ -43,28 +47,29 @@ npm run deploy     # vite build && wrangler deploy
 
 ## Tech
 
-- React + Vite for the UI (single component, ~600 lines including the primitive renderers)
-- Hono on a Cloudflare Worker for `/api/models`, `/api/unfold`, `/api/generate`, `/api/generate-json`
+- React + Vite for the UI (per-level component, recursively instantiated)
+- Hono on a Cloudflare Worker for `/api/models`, `/api/unfold`, `/api/decompose`
 - Workers Static Assets serves the build; same origin, no CORS plumbing
-- Vitest for unit tests (29 of them, covering every endpoint and helper)
+- Vitest for unit tests, covering every endpoint and helper
 - System prompts live server-side, never shipped in the bundle
 
 No database, no auth, no telemetry. Each session is fresh.
 
-## What's here (v0.1)
+## What's here (v0.2)
 
 - Live model picker, filtered to the latest Claude family
-- Dual output: prose + JSON, side-by-side, copy each
-- First-run gate when no key is set
-- Per-call error surfacing (invalid key, model returned non-JSON, etc.)
+- Decompose any intent into 2-6 agent briefs
+- Each brief: copy as JSON, or recursively unfold into its own intent
+- Vertical drill-down — the page grows downward as you go deeper
+- Per-level breadcrumb chain
 
 ## What's next (signaled, not designed)
 
+- **Dispatch**: actually executing the leaf briefs against an agent runtime
+- **Fold-back**: when leaves resolve, propagate results up the tree and synthesize parent answers
+- Per-brief recommended model
+- Share links / persistence
 - Streaming responses
-- Share links — collapse a {prompt, tree, state, output} into a URL
-- Per-call model selection
-- Custom system prompts
-- Direct send to MCP / agent endpoints (today: copy from clipboard)
 
 ## Try
 
@@ -75,7 +80,7 @@ Draft a cold email to a recruiter
 Help me pick a domain name for my startup
 ```
 
-Each turns into its own interface in two or three seconds. None of them look alike. That is, in some quiet way, the point.
+Each turns into its own UI in a few seconds, then a set of agent briefs, then — if you click into them — a deeper layer of UI and sub-briefs. The tree is as deep as the intent is vague.
 
 ## License
 
